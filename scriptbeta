@@ -1,0 +1,78 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local MESSAGE = "thg ngu nó đã ra đâu mà cho"
+
+-- 1. Tạo ScreenGui chứa nút bấm và chữ thông báo
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "TrollGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- Tạo nút bấm kích hoạt (góc trái màn hình)
+local triggerButton = Instance.new("TextButton")
+triggerButton.Size = UDim2.new(0, 140, 0, 45)
+triggerButton.Position = UDim2.new(0.02, 0, 0.5, 0)
+triggerButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+triggerButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+triggerButton.Font = Enum.Font.GothamBold
+triggerButton.TextSize = 14
+triggerButton.Text = "Nhận quà (Hoặc E)"
+triggerButton.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = triggerButton
+
+-- Tạo chữ to giữa màn hình (mặc định ẩn)
+local centerLabel = Instance.new("TextLabel")
+centerLabel.Size = UDim2.new(0.7, 0, 0.15, 0)
+centerLabel.Position = UDim2.new(0.15, 0, 0.35, 0)
+centerLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+centerLabel.BackgroundTransparency = 0.35
+centerLabel.TextColor3 = Color3.fromRGB(255, 60, 60)
+centerLabel.Font = Enum.Font.GothamBold
+centerLabel.TextScaled = true
+centerLabel.Text = MESSAGE
+centerLabel.Visible = false
+centerLabel.Parent = screenGui
+
+local labelCorner = Instance.new("UICorner")
+labelCorner.CornerRadius = UDim.new(0, 12)
+labelCorner.Parent = centerLabel
+
+-- 2. Hàm xử lý khi kích hoạt
+local isShowing = false
+local function kichHoat()
+	-- Hiện thông báo góc dưới bên phải
+	pcall(function()
+		StarterGui:SetCore("SendNotification", {
+			Title = "Thông báo",
+			Text = MESSAGE,
+			Duration = 4
+		})
+	end)
+
+	-- Hiện chữ to giữa màn hình trong 3 giây
+	if not isShowing then
+		isShowing = true
+		centerLabel.Visible = true
+		task.wait(3)
+		centerLabel.Visible = false
+		isShowing = false
+	end
+end
+
+-- 3. Gắn sự kiện bấm nút và bấm phím E
+triggerButton.MouseButton1Click:Connect(kichHoat)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.E then
+		kichHoat()
+	end
+end)
