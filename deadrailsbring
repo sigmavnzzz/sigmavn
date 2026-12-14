@@ -1,0 +1,593 @@
+-- Dead Rails: Bonds Toggle + Bring All Items Toggle (Train-Safe & Anti-Desync Luau Client Script)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+local CONFIG = {
+	BondsButtonText = "Bonds",
+	ItemsButtonText = "Bring All Items",
+	PullAllInWorkspace = true,
+	FallbackRadius = 2000,
+	PullInterval = 0.15,
+	SpreadRadius = 3.0,
+	BondKeywords = { "bond" },
+	TriggerPrompts = true,
+	TriggerClickDetectors = true,
+	TrainProximityExclusionRadius = 28, -- Studs around train root/seats to treat objects as train-attached
+
+	-- Exclude train structures, seats, carts, and map geometry
+	ExcludedKeywords = {
+		"train",
+		"locomotive",
+		"tender",
+		"coal",
+		"cart",
+		"carts",
+		"wagon",
+		"wagons",
+		"car",
+		"cars",
+		"seat",
+		"seats",
+		"driver",
+		"controls",
+		"bell",
+		"whistle",
+		"boiler",
+		"wheel",
+		"wheels",
+		"track",
+		"tracks",
+		"rail",
+		"rails",
+		"terrain",
+		"camera",
+		"map",
+		"buildings",
+		"roads",
+		"trees",
+		"foliage",
+		"environment",
+	},
+	ItemContainerHints = {
+		"item",
+		"items",
+		"loot",
+		"drop",
+		"drops",
+		"pickup",
+		"pickups",
+		"tool",
+		"tools",
+		"weapon",
+		"weapons",
+		"ammo",
+		"supply",
+		"supplies",
+		"junk",
+		"valuables",
+		"treasure",
+		"collectible",
+	},
+}
+
+local isBondsEnabled = false
+local isAllItemsEnabled = false
+local accumulatedTime = 0
+
+local function getCharacterRoot()
+	local character = localPlayer.Character
+	if not character then
+		return nil
+	end
+	return character:FindFirstChild("HumanoidRootPart")
+		or character:FindFirstChildWhichIsA("BasePart")
+end
+
+local function hasKeyword(text, keywords)
+	if type(text) ~= "string" then
+		return false
+	end
+	local lower = string.lower(text)
+	for _, kw in ipairs(keywords) do
+		if string.find(lower, kw, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function isPlayerCharacterDescendant(instance)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Character and instance:IsDescendantOf(plr.Character) then
+			return true
+		end
+	end
+	return false
+end
+
+local function hasExcludedNameInChain(instance)
+	local current = instance
+	while current and current ~= Workspace do
+		if hasKeyword(current.Name, CONFIG.ExcludedKeywords) then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+
+local function getAnchorPart(target)
+	if target:IsA("BasePart") then
+		return target
+	end
+	if target:IsA("Model") then
+		if target.PrimaryPart then
+			return target.PrimaryPart
+		end
+		return target:FindFirstChildWhichIsA("BasePart", true)
+	end
+	return nil
+end
+
+local function collectTrainReferenceParts()
+	local refs = {}
+	for _, desc in ipairs(Workspace:GetDescendants()) do
+		if desc:IsA("Seat") or desc:IsA("VehicleSeat") then
+			table.insert(refs, desc)
+		elseif (desc:IsA("Model") or desc:IsA("BasePart")) and hasKeyword(desc.Name, { "train", "locomotive", "cart", "wagon", "tender" }) then
+			local anchor = getAnchorPart(desc)
+			if anchor then
+				table.insert(refs, anchor)
+			end
+		end
+	end
+	return refs
+end
+
+local function isNearTrainAssembly(target, trainRefs)
+	local anchor = getAnchorPart(target)
+	if not anchor then
+		return false
+	end
+	for _, refPart in ipairs(trainRefs) do
+		if refPart and refPart.Parent and refPart:IsA("BasePart") then
+			if (anchor.Position - refPart.Position).Magnitude <= CONFIG.TrainProximityExclusionRadius then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function isPartOfTrain(target, trainRefs)
+	if hasExcludedNameInChain(target) then
+		return true
+	end
+
+	if target:IsA("Seat") or target:IsA("VehicleSeat") then
+		return true
+	end
+	if target:FindFirstChildWhichIsA("Seat", true) or target:FindFirstChildWhichIsA("VehicleSeat", true) then
+		return true
+	end
+
+	if target:IsA("Model") then
+		local partCount = 0
+		for _, desc in ipairs(target:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				partCount += 1
+				if partCount >= 8 then
+					return true
+				end
+			end
+		end
+	end
+
+	if trainRefs and isNearTrainAssembly(target, trainRefs) then
+		return true
+	end
+
+	return false
+end
+
+local function hasItemHintAncestor(instance)
+	local current = instance
+	while current and current ~= Workspace do
+		if hasKeyword(current.Name, CONFIG.ItemContainerHints) then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+
+local function isBondInstance(instance, trainRefs)
+	if not instance or not instance.Parent then
+		return false
+	end
+	if isPlayerCharacterDescendant(instance) or isPartOfTrain(instance, trainRefs) then
+		return false
+	end
+	if hasKeyword(instance.Name, CONFIG.BondKeywords) then
+		return true
+	end
+	for attrName, attrValue in pairs(instance:GetAttributes()) do
+		if hasKeyword(attrName, CONFIG.BondKeywords)
+			or (type(attrValue) == "string" and hasKeyword(attrValue, CONFIG.BondKeywords))
+		then
+			return true
+		end
+	end
+	return false
+end
+
+local function isAnyPartAnchored(target)
+	if target:IsA("BasePart") then
+		return target.Anchored
+	end
+	if target:IsA("Model") then
+		for _, desc in ipairs(target:GetDescendants()) do
+			if desc:IsA("BasePart") and desc.Anchored then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function hasInteractivePickup(target)
+	for _, desc in ipairs(target:GetDescendants()) do
+		if desc:IsA("ProximityPrompt") or desc:IsA("ClickDetector") then
+			return true
+		end
+	end
+	return false
+end
+
+local function isCollectibleItemTarget(target, trainRefs)
+	if not target or not target.Parent then
+		return false
+	end
+	if target:IsA("Terrain") or isPlayerCharacterDescendant(target) then
+		return false
+	end
+	if target:FindFirstChildOfClass("Humanoid") then
+		return false
+	end
+	if isPartOfTrain(target, trainRefs) then
+		return false
+	end
+
+	local anchor = getAnchorPart(target)
+	if not anchor then
+		return false
+	end
+
+	if anchor.Size.Magnitude > 25 then
+		return false
+	end
+
+	-- Only pull explicit Tools, labeled item containers, or interactive pickups; skip generic unanchored parts
+	if target:IsA("Tool") or target:FindFirstAncestorOfClass("Tool") then
+		return true
+	end
+	if hasItemHintAncestor(target) or hasInteractivePickup(target) then
+		return true
+	end
+
+	return false
+end
+
+local function resolveBondTarget(descendant)
+	local current = descendant
+	local chosenModel = nil
+	local chosenPart = nil
+
+	while current and current ~= Workspace do
+		if current:IsA("Model") and hasKeyword(current.Name, CONFIG.BondKeywords) then
+			chosenModel = current
+			break
+		end
+		if current:IsA("BasePart") and not chosenPart then
+			chosenPart = current
+		end
+		current = current.Parent
+	end
+
+	if chosenModel then
+		return chosenModel
+	end
+	if descendant:IsA("Model") or descendant:IsA("BasePart") then
+		return descendant
+	end
+	if chosenPart then
+		return chosenPart
+	end
+	if descendant.Parent and (descendant.Parent:IsA("Model") or descendant.Parent:IsA("BasePart")) then
+		return descendant.Parent
+	end
+	return nil
+end
+
+local function triggerInteractions(target)
+	if CONFIG.TriggerPrompts and type(fireproximityprompt) == "function" then
+		for _, desc in ipairs(target:GetDescendants()) do
+			if desc:IsA("ProximityPrompt") and desc.Enabled then
+				pcall(function()
+					fireproximityprompt(desc)
+				end)
+			end
+		end
+	end
+
+	if CONFIG.TriggerClickDetectors and type(fireclickdetector) == "function" then
+		for _, desc in ipairs(target:GetDescendants()) do
+			if desc:IsA("ClickDetector") then
+				pcall(function()
+					fireclickdetector(desc)
+				end)
+			end
+		end
+	end
+end
+
+local function computeSlotOffset(index, total)
+	if total <= 1 then
+		return Vector3.new(0, 1.0, -2.5)
+	end
+	local angle = ((index - 1) / total) * (math.pi * 2)
+	local ring = 1 + math.floor((index - 1) / 16)
+	local radius = CONFIG.SpreadRadius * ring
+	local x = math.cos(angle) * radius
+	local z = math.sin(angle) * radius - 2.0
+	return Vector3.new(x, 1.0, z)
+end
+
+local function moveTargetToSlot(target, rootPart, offset)
+	local targetPos = rootPart.Position + rootPart.CFrame:VectorToWorldSpace(offset)
+	local targetCFrame = CFrame.new(targetPos)
+
+	if target:IsA("Model") then
+		pcall(function()
+			target:PivotTo(targetCFrame)
+		end)
+		for _, desc in ipairs(target:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				pcall(function()
+					desc.AssemblyLinearVelocity = Vector3.zero
+					desc.AssemblyAngularVelocity = Vector3.zero
+				end)
+			end
+		end
+	elseif target:IsA("BasePart") then
+		pcall(function()
+			target.CFrame = targetCFrame
+			target.AssemblyLinearVelocity = Vector3.zero
+			target.AssemblyAngularVelocity = Vector3.zero
+		end)
+	end
+
+	triggerInteractions(target)
+end
+
+local function bringTargets(targets, rootPart)
+	local total = #targets
+	for idx, target in ipairs(targets) do
+		local slotOffset = computeSlotOffset(idx, total)
+		moveTargetToSlot(target, rootPart, slotOffset)
+	end
+end
+
+local function runBringCycle()
+	local rootPart = getCharacterRoot()
+	if not rootPart then
+		return
+	end
+
+	local targets = {}
+	local seen = {}
+	local trainRefs = collectTrainReferenceParts()
+
+	if isAllItemsEnabled then
+		for _, obj in ipairs(Workspace:GetDescendants()) do
+			if (obj:IsA("Model") or obj:IsA("BasePart") or obj:IsA("Tool")) and not seen[obj] then
+				local parentModel = obj:FindFirstAncestorOfClass("Model")
+				local parentTool = obj:FindFirstAncestorOfClass("Tool")
+				local rootCandidate = parentTool or parentModel or obj
+
+				if not seen[rootCandidate] and isCollectibleItemTarget(rootCandidate, trainRefs) then
+					seen[rootCandidate] = true
+					local anchor = getAnchorPart(rootCandidate)
+					if anchor then
+						if CONFIG.PullAllInWorkspace or (anchor.Position - rootPart.Position).Magnitude <= CONFIG.FallbackRadius then
+							table.insert(targets, rootCandidate)
+						end
+					end
+				end
+			end
+		end
+	elseif isBondsEnabled then
+		for _, desc in ipairs(Workspace:GetDescendants()) do
+			if isBondInstance(desc, trainRefs) then
+				local target = resolveBondTarget(desc)
+				if target and not seen[target] then
+					seen[target] = true
+					local anchor = getAnchorPart(target)
+					if anchor then
+						if CONFIG.PullAllInWorkspace or (anchor.Position - rootPart.Position).Magnitude <= CONFIG.FallbackRadius then
+							table.insert(targets, target)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	if #targets > 0 then
+		bringTargets(targets, rootPart)
+	end
+end
+
+-- Build draggable UI container with "Bonds" and "Bring All Items" toggles
+local existingGui = playerGui:FindFirstChild("DeadRailsBondsGui")
+if existingGui then
+	existingGui:Destroy()
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DeadRailsBondsGui"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+local container = Instance.new("Frame")
+container.Name = "MainContainer"
+container.Size = UDim2.fromOffset(266, 46)
+container.Position = UDim2.new(0.5, -133, 0.14, 0)
+container.BackgroundColor3 = Color3.fromRGB(24, 27, 33)
+container.BackgroundTransparency = 0.15
+container.BorderSizePixel = 0
+container.Parent = screenGui
+
+local containerCorner = Instance.new("UICorner")
+containerCorner.CornerRadius = UDim.new(0, 12)
+containerCorner.Parent = container
+
+local containerStroke = Instance.new("UIStroke")
+containerStroke.Color = Color3.fromRGB(80, 90, 105)
+containerStroke.Thickness = 1.5
+containerStroke.Parent = container
+
+local bondsButton = Instance.new("TextButton")
+bondsButton.Name = "BondsButton"
+bondsButton.Size = UDim2.fromOffset(102, 36)
+bondsButton.Position = UDim2.fromOffset(5, 5)
+bondsButton.BackgroundColor3 = Color3.fromRGB(35, 39, 46)
+bondsButton.TextColor3 = Color3.fromRGB(240, 244, 248)
+bondsButton.Font = Enum.Font.GothamBold
+bondsButton.TextSize = 14
+bondsButton.Text = CONFIG.BondsButtonText .. ": OFF"
+bondsButton.BorderSizePixel = 0
+bondsButton.AutoButtonColor = true
+bondsButton.Parent = container
+
+local bondsCorner = Instance.new("UICorner")
+bondsCorner.CornerRadius = UDim.new(0, 9)
+bondsCorner.Parent = bondsButton
+
+local itemsButton = Instance.new("TextButton")
+itemsButton.Name = "BringAllItemsButton"
+itemsButton.Size = UDim2.fromOffset(148, 36)
+itemsButton.Position = UDim2.fromOffset(113, 5)
+itemsButton.BackgroundColor3 = Color3.fromRGB(35, 39, 46)
+itemsButton.TextColor3 = Color3.fromRGB(240, 244, 248)
+itemsButton.Font = Enum.Font.GothamBold
+itemsButton.TextSize = 13
+itemsButton.Text = CONFIG.ItemsButtonText .. ": OFF"
+itemsButton.BorderSizePixel = 0
+itemsButton.AutoButtonColor = true
+itemsButton.Parent = container
+
+local itemsCorner = Instance.new("UICorner")
+itemsCorner.CornerRadius = UDim.new(0, 9)
+itemsCorner.Parent = itemsButton
+
+local function refreshButtonVisuals()
+	if isBondsEnabled then
+		bondsButton.Text = CONFIG.BondsButtonText .. ": ON"
+		bondsButton.BackgroundColor3 = Color3.fromRGB(28, 125, 78)
+	else
+		bondsButton.Text = CONFIG.BondsButtonText .. ": OFF"
+		bondsButton.BackgroundColor3 = Color3.fromRGB(35, 39, 46)
+	end
+
+	if isAllItemsEnabled then
+		itemsButton.Text = CONFIG.ItemsButtonText .. ": ON"
+		itemsButton.BackgroundColor3 = Color3.fromRGB(28, 125, 78)
+	else
+		itemsButton.Text = CONFIG.ItemsButtonText .. ": OFF"
+		itemsButton.BackgroundColor3 = Color3.fromRGB(35, 39, 46)
+	end
+end
+
+local dragging = false
+local dragStart = Vector2.zero
+local startPos = UDim2.new()
+local movedDistance = 0
+
+local function attachDrag(guiObject)
+	guiObject.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			dragging = true
+			dragStart = input.Position
+			startPos = container.Position
+			movedDistance = 0
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	guiObject.InputChanged:Connect(function(input)
+		if dragging and (
+			input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch
+		) then
+			local delta = input.Position - dragStart
+			movedDistance = math.max(movedDistance, delta.Magnitude)
+			container.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+attachDrag(container)
+attachDrag(bondsButton)
+attachDrag(itemsButton)
+
+bondsButton.MouseButton1Click:Connect(function()
+	if movedDistance > 8 then
+		return
+	end
+	isBondsEnabled = not isBondsEnabled
+	refreshButtonVisuals()
+	if isBondsEnabled then
+		runBringCycle()
+	end
+end)
+
+itemsButton.MouseButton1Click:Connect(function()
+	if movedDistance > 8 then
+		return
+	end
+	isAllItemsEnabled = not isAllItemsEnabled
+	refreshButtonVisuals()
+	if isAllItemsEnabled then
+		runBringCycle()
+	end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	if not (isBondsEnabled or isAllItemsEnabled) then
+		return
+	end
+	accumulatedTime += dt
+	if accumulatedTime >= CONFIG.PullInterval then
+		accumulatedTime = 0
+		runBringCycle()
+	end
+end)
