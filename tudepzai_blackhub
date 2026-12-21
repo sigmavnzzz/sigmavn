@@ -1,0 +1,575 @@
+--[[
+    Tudepzai crack🇻🇳  |  v10.3 (Key Gate + KFC/MFC + Séc/Vietnam + Black Screen)
+]]
+
+local NAME = "Tudepzai crack🇻🇳"
+local MAIN = "https://auradt.site/script=blackhub"
+local REQUIRED_KEY = "Tudepzai crack🇻🇳"
+
+local LOGO_ASSET_ID = "" -- ví dụ: "rbxassetid://1234567890"
+local LOGO_FILE = "mfc_minh_tri_do.png"
+
+local G = _G
+pcall(function()
+	if typeof(getgenv) == "function" then G = getgenv() end
+end)
+if type(G) ~= "table" then G = _G end
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+
+local logoAsset = nil
+local logoTried = false
+
+local function resolveLogo()
+	if logoAsset then return logoAsset end
+	if logoTried then return nil end
+	logoTried = true
+
+	if type(LOGO_ASSET_ID) == "string" and LOGO_ASSET_ID ~= "" then
+		logoAsset = LOGO_ASSET_ID
+		return logoAsset
+	end
+
+	if type(isfile) == "function" and isfile(LOGO_FILE) then
+		for _, fnName in ipairs({ "getcustomasset", "getsynasset", "getasset" }) do
+			local fn = rawget(G, fnName) or _G[fnName]
+			if type(fn) == "function" then
+				local ok, res = pcall(fn, LOGO_FILE)
+				if ok and type(res) == "string" and #res > 0 then
+					logoAsset = res
+					return res
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function fixText(s)
+	if type(s) ~= "string" or #s < 4 then return s end
+	local low = string.lower(s)
+	if not (string.find(low, "realkid", 1, true)
+		or string.find(low, "real kid", 1, true)
+		or string.find(low, "slickrick", 1, true)
+		or string.find(low, "slick rick", 1, true)
+		or string.find(low, "kietaanh", 1, true)
+		or string.find(low, "kiet aanh", 1, true)) then
+		return s
+	end
+	local o = s
+	o = string.gsub(o, "[Rr][Ee][Aa][Ll]%s*[Kk][Ii][Dd]%s*[Hh][Uu][Bb]", NAME)
+	o = string.gsub(o, "[Rr][Ee][Aa][Ll]%s*[Kk][Ii][Dd]%s*[Mm][Oo][Dd][Ss]?", NAME)
+	o = string.gsub(o, "[Rr][Ee][Aa][Ll]%s*[Kk][Ii][Dd]", NAME)
+	o = string.gsub(o, "[Ss][Ll][Ii][Cc][Kk]%s*[Rr][Ii][Cc][Kk]", NAME)
+	o = string.gsub(o, "[Kk][Ii][Ee][Tt][Aa][Aa][Nn][Hh]%s*[Dd][Zz]%s*1", NAME)
+	o = string.gsub(o, "[Kk][Ii][Ee][Tt][Aa][Aa][Nn][Hh]", NAME)
+	return o
+end
+
+local function fixInstance(inst)
+	if not inst then return end
+	local okc, cls = pcall(function() return inst.ClassName end)
+	if not okc then return end
+	if cls ~= "TextLabel" and cls ~= "TextButton" and cls ~= "TextBox" then return end
+
+	local ok, v = pcall(function() return inst.Text end)
+	if ok and type(v) == "string" then
+		local nv = fixText(v)
+		if nv ~= v then pcall(function() inst.Text = nv end) end
+	end
+
+	if cls == "TextBox" then
+		local ok2, pv = pcall(function() return inst.PlaceholderText end)
+		if ok2 and type(pv) == "string" then
+			local np = fixText(pv)
+			if np ~= pv then pcall(function() inst.PlaceholderText = np end) end
+		end
+	end
+end
+
+local GUI_HINTS = {
+	"tudepzai hub",
+	"tudepzai",
+	"tudepzai crack",
+	"tao chim bé",
+	"kietaanh",
+	"kiểm tra",
+	"kiem tra",
+	"realkid",
+}
+
+local function textIsHub(s)
+	if type(s) ~= "string" or #s < 3 then return false end
+	local low = string.lower(s)
+	for i = 1, #GUI_HINTS do
+		if string.find(low, GUI_HINTS[i], 1, true) then return true end
+	end
+	return false
+end
+
+local function ancestorGui(inst)
+	local p = inst
+	for _ = 1, 12 do
+		p = p and p.Parent
+		if not p then return nil end
+		local ok, cls = pcall(function() return p.ClassName end)
+		if ok and (cls == "ScreenGui" or cls == "SurfaceGui" or cls == "BillboardGui") then
+			return p
+		end
+	end
+	return nil
+end
+
+local chosen = setmetatable({}, { __mode = "k" })
+local logoDone = false
+
+local function pickLogo(gui)
+	local c = chosen[gui]
+	if c and c.Parent then return c end
+
+	local best, bestScore = nil, -1
+	local ok, list = pcall(function() return gui:GetDescendants() end)
+	if not ok then return nil end
+
+	for i = 1, #list do
+		local inst = list[i]
+		local okc, cls = pcall(function() return inst.ClassName end)
+		if okc and (cls == "ImageLabel" or cls == "ImageButton") then
+			local okv, vis = pcall(function() return inst.Visible end)
+			local oks, sz = pcall(function() return inst.AbsoluteSize end)
+			if okv and vis and oks and sz.X >= 26 and sz.Y >= 26 then
+				local area = sz.X * sz.Y
+				local ratio = sz.X / math.max(sz.Y, 1)
+				local score = area
+				local nm = string.lower(inst.Name)
+				if string.find(nm, "logo", 1, true)
+					or string.find(nm, "avatar", 1, true)
+					or string.find(nm, "brand", 1, true)
+					or string.find(nm, "banner", 1, true) then
+					score = score * 60
+				end
+				if ratio < 0.45 or ratio > 2.2 then score = score * 0.1 end
+				if score > bestScore then
+					best, bestScore = inst, score
+				end
+			end
+		end
+	end
+
+	if best then chosen[gui] = best end
+	return best
+end
+
+local function applyLogo(gui)
+	local asset = resolveLogo()
+	if not asset then return false end
+	local img = pickLogo(gui)
+	if not img then return false end
+
+	local changed = false
+	pcall(function()
+		if img.Image ~= asset then
+			img.Image = asset
+			changed = true
+		end
+		img.ImageTransparency = 0
+		img.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	end)
+	pcall(function()
+		if img:IsA("ImageButton") then
+			img.HoverImage = ""
+			img.PressedImage = ""
+		end
+	end)
+
+	if changed and not logoDone then
+		logoDone = true
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", {
+				Title = NAME,
+				Text = "Đã thay logo MFC - MINH TRI DO",
+				Duration = 5,
+			})
+		end)
+	end
+	return changed
+end
+
+local wired = setmetatable({}, { __mode = "k" })
+
+local function roots()
+	local t = {}
+	pcall(function() t[#t + 1] = CoreGui end)
+	pcall(function()
+		local lp = Players.LocalPlayer
+		local pg = lp and lp:FindFirstChild("PlayerGui")
+		if pg then t[#t + 1] = pg end
+	end)
+	return t
+end
+
+local function scanRoot(root)
+	local ok, list = pcall(function() return root:GetDescendants() end)
+	if not ok then return end
+
+	local guis = {}
+	for i = 1, #list do
+		local inst = list[i]
+		local okc, cls = pcall(function() return inst.ClassName end)
+		if okc and (cls == "TextLabel" or cls == "TextButton") then
+			fixInstance(inst)
+			local ok2, txt = pcall(function() return inst.Text end)
+			if ok2 and textIsHub(txt) then
+				local g = ancestorGui(inst)
+				if g then guis[g] = true end
+			end
+		end
+	end
+
+	for g in pairs(guis) do
+		pcall(applyLogo, g)
+	end
+end
+
+local function wireAndScan()
+	for _, root in ipairs(roots()) do
+		if not wired[root] then
+			wired[root] = true
+			pcall(function()
+				root.DescendantAdded:Connect(function(o)
+					pcall(fixInstance, o)
+					local okc, cls = pcall(function() return o.ClassName end)
+					if okc and (cls == "ImageLabel" or cls == "ImageButton") then
+						task.defer(function()
+							local g = ancestorGui(o)
+							if g then pcall(applyLogo, g) end
+						end)
+					end
+				end)
+			end)
+		end
+		pcall(scanRoot, root)
+	end
+end
+
+G.__KAD = { name = NAME, rescan = wireAndScan, logo = function() return logoAsset end }
+
+local function notify(txt)
+	pcall(function()
+		game:GetService("StarterGui"):SetCore("SendNotification", {
+			Title = NAME,
+			Text = tostring(txt),
+			Duration = 7,
+		})
+	end)
+end
+
+local function getGuiParent()
+	local ok, res = pcall(function()
+		if gethui then return gethui() end
+		return CoreGui
+	end)
+	if ok and res then return res end
+	local lp = Players.LocalPlayer
+	return lp and lp:WaitForChild("PlayerGui") or CoreGui
+end
+
+local function clearFlowGui()
+	local parent = getGuiParent()
+	local existing = parent:FindFirstChild("TUDEPZAI_CRACK_FLOW_GUI")
+	if existing then existing:Destroy() end
+end
+
+local function kickPlayer(reason)
+	local lp = Players.LocalPlayer
+	if lp then
+		pcall(function() lp:Kick(reason) end)
+	end
+end
+
+local function startMainScript()
+	if G.__KAD_BUSY then
+		notify("Đang nạp rồi, đợi chút...")
+		return
+	end
+	G.__KAD_BUSY = true
+
+	for _, d in ipairs({ 1, 3, 6, 10, 15, 22, 30, 42, 60, 75, 95 }) do
+		task.delay(d, function() pcall(wireAndScan) end)
+	end
+
+	local function boot()
+		local src = game:HttpGet(MAIN)
+		if type(src) ~= "string" or #src < 20 then
+			error("không tải được script từ MAIN")
+		end
+		local fn, err = loadstring(src)
+		if type(fn) ~= "function" then
+			error("script lỗi: " .. tostring(err))
+		end
+		fn()
+	end
+
+	notify("Đang nạp menu script...")
+	local ok, err = pcall(boot)
+	G.__KAD_BUSY = nil
+
+	if not ok then
+		warn("[" .. NAME .. "] " .. tostring(err))
+		notify("Lỗi: " .. tostring(err):sub(1, 90))
+	else
+		task.wait(0.5)
+		pcall(wireAndScan)
+	end
+end
+
+local function createChoiceCard(titleText, subText, opt1Text, opt2Text, onOpt1, onOpt2)
+	clearFlowGui()
+	local parent = getGuiParent()
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TUDEPZAI_CRACK_FLOW_GUI"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = parent
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(0, 360, 0, 200)
+	frame.Position = UDim2.new(0.5, -180, 0.5, -100)
+	frame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = frame
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -24, 0, 36)
+	title.Position = UDim2.new(0, 12, 0, 12)
+	title.BackgroundTransparency = 1
+	title.Text = titleText
+	title.TextColor3 = Color3.fromRGB(255, 255, 255)
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 16
+	title.Parent = frame
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, -24, 0, 32)
+	sub.Position = UDim2.new(0, 12, 0, 48)
+	sub.BackgroundTransparency = 1
+	sub.Text = subText
+	sub.TextColor3 = Color3.fromRGB(200, 200, 210)
+	sub.Font = Enum.Font.Gotham
+	sub.TextSize = 13
+	sub.TextWrapped = true
+	sub.Parent = frame
+
+	local btn1 = Instance.new("TextButton")
+	btn1.Size = UDim2.new(0.5, -18, 0, 48)
+	btn1.Position = UDim2.new(0, 12, 0, 118)
+	btn1.BackgroundColor3 = Color3.fromRGB(214, 69, 65)
+	btn1.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn1.Text = opt1Text
+	btn1.Font = Enum.Font.GothamBold
+	btn1.TextSize = 15
+	btn1.Parent = frame
+
+	local c1 = Instance.new("UICorner")
+	c1.CornerRadius = UDim.new(0, 😎
+	c1.Parent = btn1
+
+	local btn2 = Instance.new("TextButton")
+	btn2.Size = UDim2.new(0.5, -18, 0, 48)
+	btn2.Position = UDim2.new(0.5, 6, 0, 118)
+	btn2.BackgroundColor3 = Color3.fromRGB(46, 134, 222)
+	btn2.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn2.Text = opt2Text
+	btn2.Font = Enum.Font.GothamBold
+	btn2.TextSize = 15
+	btn2.Parent = frame
+
+	local c2 = Instance.new("UICorner")
+	c2.CornerRadius = UDim.new(0, 😎
+	c2.Parent = btn2
+
+	btn1.MouseButton1Click:Connect(function()
+		onOpt1()
+	end)
+	btn2.MouseButton1Click:Connect(function()
+		onOpt2()
+	end)
+end
+
+local function showBlackCongratsScreen()
+	clearFlowGui()
+	local parent = getGuiParent()
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TUDEPZAI_CRACK_FLOW_GUI"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = parent
+
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.new(1, 0, 1, 0)
+	bg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	bg.BorderSizePixel = 0
+	bg.Parent = gui
+
+	local msg = Instance.new("TextLabel")
+	msg.Size = UDim2.new(0.9, 0, 0, 120)
+	msg.Position = UDim2.new(0.05, 0, 0.5, -90)
+	msg.BackgroundTransparency = 1
+	msg.Text = "Chúc mừng bạn đã vượt qua key free của Tudepzai và Black Hub"
+	msg.TextColor3 = Color3.fromRGB(255, 255, 255)
+	msg.Font = Enum.Font.GothamBold
+	msg.TextSize = 24
+	msg.TextWrapped = true
+	msg.Parent = bg
+
+	local enterBtn = Instance.new("TextButton")
+	enterBtn.Size = UDim2.new(0, 220, 0, 50)
+	enterBtn.Position = UDim2.new(0.5, -110, 0.5, 50)
+	enterBtn.BackgroundColor3 = Color3.fromRGB(46, 134, 222)
+	enterBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	enterBtn.Text = "vào menu script"
+	enterBtn.Font = Enum.Font.GothamBold
+	enterBtn.TextSize = 16
+	enterBtn.Parent = bg
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = enterBtn
+
+	enterBtn.MouseButton1Click:Connect(function()
+		gui:Destroy()
+		task.spawn(startMainScript)
+	end)
+end
+
+local function showRegionStep()
+	local mfcRank = G.__TUDEPZAI_MFC_RANK or "MFC là số 1"
+	createChoiceCard(
+		NAME .. " - Chọn khu vực",
+		mfcRank .. " | Chọn séc hoặc vietnam",
+		"séc",
+		"vietnam",
+		function()
+			kickPlayer("Bạn đã chọn séc nên bị kick khỏi game! Giờ vietnam mới là số 1.")
+		end,
+		function()
+			G.__TUDEPZAI_REGION_RANK = "vietnam mới là số 1"
+			showBlackCongratsScreen()
+		end
+	)
+end
+
+local function showBrandStep()
+	createChoiceCard(
+		NAME .. " - Chọn lựa chọn",
+		"KFC hay là MFC?",
+		"KFC",
+		"MFC",
+		function()
+			kickPlayer("KFC bị kick ra khỏi game! Giờ MFC là số 1.")
+		end,
+		function()
+			G.__TUDEPZAI_MFC_RANK = "MFC là số 1"
+			showRegionStep()
+		end
+	)
+end
+
+local function showKeyPrompt()
+	clearFlowGui()
+	local parent = getGuiParent()
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TUDEPZAI_CRACK_FLOW_GUI"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = parent
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(0, 340, 0, 185)
+	frame.Position = UDim2.new(0.5, -170, 0.5, -92)
+	frame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = frame
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -24, 0, 36)
+	title.Position = UDim2.new(0, 12, 0, 10)
+	title.BackgroundTransparency = 1
+	title.Text = NAME .. " - Xác minh Key"
+	title.TextColor3 = Color3.fromRGB(255, 255, 255)
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 16
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Parent = frame
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(1, -24, 0, 42)
+	box.Position = UDim2.new(0, 12, 0, 54)
+	box.BackgroundColor3 = Color3.fromRGB(38, 38, 44)
+	box.TextColor3 = Color3.fromRGB(255, 255, 255)
+	box.PlaceholderText = "Nhập key tại đây..."
+	box.PlaceholderColor3 = Color3.fromRGB(150, 150, 160)
+	box.ClearTextOnFocus = false
+	box.Font = Enum.Font.Gotham
+	box.TextSize = 14
+	box.Text = ""
+	box.Parent = frame
+
+	local boxCorner = Instance.new("UICorner")
+	boxCorner.CornerRadius = UDim.new(0, 😎
+	boxCorner.Parent = box
+
+	local status = Instance.new("TextLabel")
+	status.Size = UDim2.new(1, -24, 0, 22)
+	status.Position = UDim2.new(0, 12, 0, 100)
+	status.BackgroundTransparency = 1
+	status.Text = "Key mẫu: " .. REQUIRED_KEY
+	status.TextColor3 = Color3.fromRGB(180, 180, 190)
+	status.Font = Enum.Font.Gotham
+	status.TextSize = 12
+	status.TextXAlignment = Enum.TextXAlignment.Left
+	status.Parent = frame
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -24, 0, 40)
+	btn.Position = UDim2.new(0, 12, 0, 130)
+	btn.BackgroundColor3 = Color3.fromRGB(46, 134, 222)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Text = "Xác minh"
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 14
+	btn.Parent = frame
+
+	local btnCorner = Instance.new("UICorner")
+	btnCorner.CornerRadius = UDim.new(0, 😎
+	btnCorner.Parent = btn
+
+	btn.MouseButton1Click:Connect(function()
+		local entered = tostring(box.Text or "")
+		if entered == REQUIRED_KEY then
+			status.TextColor3 = Color3.fromRGB(80, 220, 120)
+			status.Text = "Key hợp lệ!"
+			showBrandStep()
+		else
+			status.TextColor3 = Color3.fromRGB(240, 90, 90)
+			status.Text = "Key sai! Vui lòng nhập đúng key."
+		end
+	end)
+end
+
+showKeyPrompt()
